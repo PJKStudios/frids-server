@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  build-and-typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'pnpm'
+
+      - name: Enable corepack
+        run: corepack enable
+
+      - name: Install deps
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: |
+          cp apps/web/.env.example apps/web/.env
+          cp apps/ingest/.env.example apps/ingest/.env
+          pnpm -C apps/web prisma generate
+          pnpm -C apps/ingest prisma generate
+
+      - name: Typecheck & build (web)
+        run: |
+          pnpm -C apps/web build
+
+      - name: Typecheck ingest (no run)
+        run: |
+          pnpm -C apps/ingest tsx --version
+          pnpm -C apps/ingest tsc --noEmit
