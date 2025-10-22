@@ -1,0 +1,32 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: frids-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: frids
+    ports:
+      - "5432:5432"
+    volumes:
+      - frids_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d frids"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: frids-mosquitto
+    restart: unless-stopped
+    volumes:
+      - ./mosquitto:/mosquitto
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    command: ["mosquitto", "-c", "/mosquitto/mosquitto.conf"]
+
+volumes:
+  frids_pg:

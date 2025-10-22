@@ -1,0 +1,30 @@
+# Node & pnpm
+node_modules/
+.pnpm-store/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Environment files
+.env
+apps/web/.env
+apps/ingest/.env
+
+# Build output
+.next/
+dist/
+out/
+tmp/
+.DS_Store
+
+# Docker volumes & runtime data
+infra/mosquitto/data/
+infra/mosquitto/log/
+infra/postgres/data/
+
+# PM2 & backups
+.pm2/
+frids-backups/
+*.tgz
+*.sql
+*.sql.gz

@@ -1,0 +1,73 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Radio {
+  id        String      @id @default(cuid())
+  uid       String      @unique
+  pretty    String?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  events    ScanEvent[]
+  current   CurrentAssignment?
+}
+
+model ScanEvent {
+  id        String   @id @default(cuid())
+  radioId   String
+  event     String   // "scan" | "checkout" | "return" | "removed"
+  rssi      Int?
+  meta      Json?
+  ts        DateTime @default(now())
+
+  radio     Radio    @relation(fields: [radioId], references: [id], onDelete: Cascade)
+  @@index([radioId, ts])
+}
+
+model CurrentAssignment {
+  id        String   @id @default(cuid())
+  radioId   String   @unique
+  status    String   // "available" | "checked_out" | "removed"
+  holder    String?  // name/ID optional
+  updatedAt DateTime @updatedAt
+
+  radio     Radio    @relation(fields: [radioId], references: [id], onDelete: Cascade)
+}
+
+model Incident {
+  id         String   @id @default(cuid())
+  startedAt  DateTime @default(now())
+  endedAt    DateTime?
+  commander  String?
+
+  snapshots  IncidentSnapshot[]
+}
+
+model IncidentSnapshot {
+  id         String   @id @default(cuid())
+  incidentId String
+  takenAt    DateTime @default(now())
+
+  incident   Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  radios     SnapshotRadio[]
+
+  @@index([incidentId, takenAt])
+}
+
+model SnapshotRadio {
+  id        String   @id @default(cuid())
+  snapshotId String
+  uid       String
+  pretty    String?
+  status    String   // "available" | "checked_out" | "removed" | "unknown"
+  holder    String?
+
+  snapshot  IncidentSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  @@index([snapshotId])
+}
