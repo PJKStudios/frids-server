@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 export default async function Home() {
 const [count, activeIncident] = await Promise.all([
 prisma.radio.count(),
-prisma.incident.findFirst({ where: { endedAt: null }, orderBy: { startedAt: "desc" } })
+prisma.incident.findFirst({ where: { closedAt: null }, orderBy: { startedAt: "desc" } })
 ]);
 
 
@@ -34,7 +34,7 @@ boxShadow: "0 8px 20px rgba(0,0,0,0.25)",
 <IncidentControls initialActive={activeIncident ? {
 id: activeIncident.id,
 startedAt: activeIncident.startedAt.toISOString(),
-commander: activeIncident.commander || null,
+title: activeIncident.title || null,
 } : null} />
 </div>
 </div>

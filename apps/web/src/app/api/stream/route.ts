@@ -24,9 +24,8 @@ export async function GET() {
           const token = await getRadiosStateToken();
           if (token !== lastToken) {
             lastToken = token;
-            const [radios, incident] = await Promise.all([
-              prisma.radio.findMany({ include: { current: true }, orderBy: { uid: "asc" } }),
-              prisma.incident.findFirst({ where: { endedAt: null }, orderBy: { startedAt: "desc" } }),
+            const [incident] = await Promise.all([
+              prisma.incident.findFirst({ where: { closedAt: null }, orderBy: { startedAt: "desc" } }),
             ]);
             const payload = JSON.stringify({ radios, incident });
             controller.enqueue(encoder.encode(`event: update\ndata: ${payload}\n\n`));

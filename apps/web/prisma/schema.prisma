@@ -3,71 +3,153 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider          = "postgresql"
+  url               = env("DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
+}
+
+enum AssignmentStatus {
+  AVAILABLE
+  CHECKED_OUT
+  REMOVED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  badge     String? // optional badge # / callsign
+  role      String? // e.g. Firefighter, Captain, Admin
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // A user can have multiple NFC tags
+  nfcTags NfcTag[]
+
+  // Optional: link from scans when we could resolve the uid -> user
+  scans ScanEvent[]
+
+  // Optional: who currently holds a radio (if you choose to store by user)
+  currentAssignments CurrentAssignment[]
+
+  @@index([name])
+}
+
+model NfcTag {
+  id        String   @id @default(cuid())
+  uid       String   @unique // NFC UID/serial in canonical uppercase HEX
+  label     String? // "Helmet Tag", "Wrist Tag", etc.
+  createdAt DateTime @default(now())
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Unit {
+  id        String   @id @default(cuid())
+  deviceId  String   @unique // e.g. the <unit> from topic frids/vehicle/<unit>/<reader>/scan
+  label     String? // Admin-visible name for UI, e.g. "Engine 4 Cab"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relationships
+  radios             Radio[] // radios currently tied to this unit (admin mapping)
+  scans              ScanEvent[] // scans seen at this unit
+  currentAssignments CurrentAssignment[]
 }
 
 model Radio {
-  id        String      @id @default(cuid())
-  uid       String      @unique
-  pretty    String?
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
-
-  events    ScanEvent[]
-  current   CurrentAssignment?
-}
-
-model ScanEvent {
   id        String   @id @default(cuid())
-  radioId   String
-  event     String   // "scan" | "checkout" | "return" | "removed"
-  rssi      Int?
-  meta      Json?
-  ts        DateTime @default(now())
+  name      String   @unique // stable radio identifier (serial, RID, etc.)
+  alias     String? // admin alias shown in UI
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  radio     Radio    @relation(fields: [radioId], references: [id], onDelete: Cascade)
-  @@index([radioId, ts])
+  // Optional admin mapping: which Unit this radio belongs to (rack/seat/etc.)
+  unitId String?
+  unit   Unit?   @relation(fields: [unitId], references: [id], onDelete: SetNull)
+
+  // Current assignment record (one per radio)
+  current CurrentAssignment?
+
+  snapshots SnapshotRadio[] // a radio can appear in many snapshots
+
+  @@index([unitId])
+  @@index([isActive])
 }
 
 model CurrentAssignment {
-  id        String   @id @default(cuid())
-  radioId   String   @unique
-  status    String   // "available" | "checked_out" | "removed"
-  holder    String?  // name/ID optional
-  updatedAt DateTime @updatedAt
+  id        String           @id @default(cuid())
+  radioId   String           @unique
+  status    AssignmentStatus // AVAILABLE | CHECKED_OUT | REMOVED
+  userId    String?
+  unitId    String?
+  updatedAt DateTime         @updatedAt
 
-  radio     Radio    @relation(fields: [radioId], references: [id], onDelete: Cascade)
+  radio Radio @relation(fields: [radioId], references: [id], onDelete: Cascade)
+  user  User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  unit  Unit? @relation(fields: [unitId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([userId])
+  @@index([unitId])
+}
+
+model ScanEvent {
+  id         String   @id @default(cuid())
+  uid        String // NFC UID as read
+  ts         DateTime @default(now())
+  unitId     String?
+  userId     String?
+  reader     String? // reader name from topic (4th segment), if any
+  vehicle    String? // optional vehicle name (topic segment) if meaningful
+  dev        String? // optional device/client identifier from payload
+  rawTopic   String? // stored for troubleshooting
+  rawPayload Json? // stored for troubleshooting
+
+  unit Unit? @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([uid])
+  @@index([ts])
+  @@index([unitId])
+  @@index([userId])
 }
 
 model Incident {
-  id         String   @id @default(cuid())
-  startedAt  DateTime @default(now())
-  endedAt    DateTime?
-  commander  String?
+  id          String    @id @default(cuid())
+  title       String?
+  description String?
+  status      String? // Open/Closed/…
+  startedAt   DateTime  @default(now())
+  closedAt    DateTime?
 
-  snapshots  IncidentSnapshot[]
+  snapshots IncidentSnapshot[]
 }
 
 model IncidentSnapshot {
   id         String   @id @default(cuid())
   incidentId String
-  takenAt    DateTime @default(now())
+  createdAt  DateTime @default(now())
+  notes      String?
 
-  incident   Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
-  radios     SnapshotRadio[]
+  incident Incident        @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  radios   SnapshotRadio[]
 
-  @@index([incidentId, takenAt])
+  @@index([incidentId])
 }
 
 model SnapshotRadio {
-  id        String   @id @default(cuid())
-  snapshotId String
-  uid       String
-  pretty    String?
-  status    String   // "available" | "checked_out" | "removed" | "unknown"
-  holder    String?
+  id String @id @default(cuid())
 
-  snapshot  IncidentSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
-  @@index([snapshotId])
+  snapshotId String
+  radioId    String
+
+  snapshot IncidentSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  radio    Radio            @relation(fields: [radioId], references: [id], onDelete: Cascade)
+
+  // prevent duplicate (snapshot, radio) pairs
+  @@unique([snapshotId, radioId])
 }

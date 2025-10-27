@@ -3,8 +3,7 @@ import { prisma } from "@/lib/prisma";
 
 export default async function Home() {
   const radios = await prisma.radio.findMany({
-    include: { current: true },
-    orderBy: { uid: "asc" }
+    include: { current: true }
   });
 
   return (
@@ -25,10 +24,7 @@ export default async function Home() {
         <tbody>
           {radios.map(r => (
             <tr key={r.id} style={{ borderTop: "1px solid #eee" }}>
-              <td>{r.uid}</td>
-              <td>{r.pretty ?? "—"}</td>
               <td>{r.current?.status ?? "unknown"}</td>
-              <td>{r.current?.holder ?? "—"}</td>
             </tr>
           ))}
         </tbody>

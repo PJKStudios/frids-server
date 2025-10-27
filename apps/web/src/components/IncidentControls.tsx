@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useState } from "react";
 
 
-type Active = { id: string; startedAt: string; commander: string | null } | null;
+type Active = { id: string; startedAt: string; title: string | null } | null;
+const [title, setTitle] = useState("");
 
 
 export default function IncidentControls({ initialActive }: { initialActive: Active }) {
@@ -30,7 +31,7 @@ async function start() {
 const r = await fetch("/api/incident", {
 method: "POST",
 headers: { "Content-Type": "application/json" },
-body: JSON.stringify({ commander: commander || undefined }),
+body: JSON.stringify({ title: title || undefined }),
 });
 if (r.ok) setActive(await r.json());
 }
@@ -48,7 +49,7 @@ return (
 <>
 <input
 placeholder="Incident Commander (optional)"
-value={commander}
+value={title}
 onChange={(e) => setCommander(e.target.value)}
 style={{
 background: "#0b1020",
@@ -64,7 +65,7 @@ minWidth: 220,
 ) : (
 <>
 <span style={{ opacity: 0.85, fontSize: 14 }}>
-Active Incident • {elapsed}
+{active.title ? ` • ${active.title}` : ""}
 {active.commander ? ` • IC: ${active.commander}` : ""}
 </span>
 <button onClick={end} style={{ ...btnStyle, background: "#4d1a20", borderColor: "#aa3240" }}>End Incident</button>
